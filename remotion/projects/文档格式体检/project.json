@@ -1,0 +1,20 @@
+{
+  "title": "文档格式体检",
+  "source": {
+    "file": "source.mov",
+    "width": 3024,
+    "height": 1896,
+    "duration": 55.63,
+    "fps": 120
+  },
+  "preview": "preview.mp4",
+  "output": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "deliverable": {
+    "video": "文档格式体检_功能讲解_30s.mp4",
+    "cover": "文档格式体检_封面.png"
+  }
+}
