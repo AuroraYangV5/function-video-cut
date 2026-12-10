@@ -1,0 +1,182 @@
+[
+  {
+    "start": 0,
+    "end": 100,
+    "dur": 100,
+    "frameTime": 3.62,
+    "srcStart": 109,
+    "focus": {
+      "x": 0.19,
+      "y": 0.16,
+      "w": 0.62,
+      "h": 0.55
+    },
+    "win": {
+      "w": 880,
+      "h": 520
+    },
+    "text": "第 1 步",
+    "voice": "male",
+    "step": 1
+  },
+  {
+    "start": 100,
+    "end": 200,
+    "dur": 100,
+    "frameTime": 9.67,
+    "srcStart": 290,
+    "focus": {
+      "x": 0.19,
+      "y": 0.16,
+      "w": 0.62,
+      "h": 0.55
+    },
+    "win": {
+      "w": 880,
+      "h": 520
+    },
+    "text": "第 2 步",
+    "voice": "male",
+    "step": 2
+  },
+  {
+    "start": 200,
+    "end": 300,
+    "dur": 100,
+    "frameTime": 15.72,
+    "srcStart": 472,
+    "focus": {
+      "x": 0.19,
+      "y": 0.16,
+      "w": 0.62,
+      "h": 0.55
+    },
+    "win": {
+      "w": 880,
+      "h": 520
+    },
+    "text": "第 3 步",
+    "voice": "male",
+    "step": 3
+  },
+  {
+    "start": 300,
+    "end": 400,
+    "dur": 100,
+    "frameTime": 21.77,
+    "srcStart": 653,
+    "focus": {
+      "x": 0.19,
+      "y": 0.16,
+      "w": 0.62,
+      "h": 0.55
+    },
+    "win": {
+      "w": 880,
+      "h": 520
+    },
+    "text": "第 4 步",
+    "voice": "male",
+    "step": 4
+  },
+  {
+    "start": 400,
+    "end": 500,
+    "dur": 100,
+    "frameTime": 27.82,
+    "srcStart": 835,
+    "focus": {
+      "x": 0.19,
+      "y": 0.16,
+      "w": 0.62,
+      "h": 0.55
+    },
+    "win": {
+      "w": 880,
+      "h": 520
+    },
+    "text": "第 5 步",
+    "voice": "male",
+    "step": 5
+  },
+  {
+    "start": 500,
+    "end": 600,
+    "dur": 100,
+    "frameTime": 33.86,
+    "srcStart": 1016,
+    "focus": {
+      "x": 0.19,
+      "y": 0.16,
+      "w": 0.62,
+      "h": 0.55
+    },
+    "win": {
+      "w": 880,
+      "h": 520
+    },
+    "text": "第 6 步",
+    "voice": "male",
+    "step": 6
+  },
+  {
+    "start": 600,
+    "end": 700,
+    "dur": 100,
+    "frameTime": 39.91,
+    "srcStart": 1197,
+    "focus": {
+      "x": 0.19,
+      "y": 0.16,
+      "w": 0.62,
+      "h": 0.55
+    },
+    "win": {
+      "w": 880,
+      "h": 520
+    },
+    "text": "第 7 步",
+    "voice": "male",
+    "step": 7
+  },
+  {
+    "start": 700,
+    "end": 800,
+    "dur": 100,
+    "frameTime": 45.96,
+    "srcStart": 1379,
+    "focus": {
+      "x": 0.19,
+      "y": 0.16,
+      "w": 0.62,
+      "h": 0.55
+    },
+    "win": {
+      "w": 880,
+      "h": 520
+    },
+    "text": "第 8 步",
+    "voice": "male",
+    "step": 8
+  },
+  {
+    "start": 800,
+    "end": 900,
+    "dur": 100,
+    "frameTime": 52.01,
+    "srcStart": 1560,
+    "focus": {
+      "x": 0.19,
+      "y": 0.16,
+      "w": 0.62,
+      "h": 0.55
+    },
+    "win": {
+      "w": 880,
+      "h": 520
+    },
+    "text": "第 9 步",
+    "voice": "male",
+    "step": 9
+  }
+]

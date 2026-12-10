@@ -52,35 +52,37 @@ Claude.md
 # 视频剪辑工具
 #
 # 进库的只有「重新出片所需的最小集合」：
-#   remotion/{src,lib,*.mjs,*.py,*.html,docs,package*.json,tsconfig.json}
-#   remotion/projects/<项目>/{project.json,scenes.json}   ← 参数就靠它俩
-#   remotion/src/generated/meta.ts                       ← 编译必需，勿手改
+#   {src,lib,web/src,*.mjs,*.py,*.html,docs,package*.json,tsconfig.json,vite.config.ts}
+#   projects/<项目>/{project.json,scenes.json}   ← 参数就靠它俩
+#   src/generated/meta.ts                        ← 编译必需，勿手改
 #
 # 其余都是派生品或大文件，删了都能重建，不进库。
 # ============================================================
 
+# ---- 从 AI Studio 模板带进来的元数据，本项目未引用 ----
+metadata.json
+
 # ---- 源视频与预览：体积大，且无法自动重建 ----
 # 注意：这是唯一「删了就再也出不了片」的东西，请自行备份
 # （网盘 / 移动硬盘 / Git LFS 均可，但不建议直接塞进普通 git 提交）
-remotion/projects/*/source.*
-remotion/projects/*/preview.mp4
-remotion/projects/*/.incoming-*
+projects/*/source.*
+projects/*/preview.mp4
+projects/*/.incoming-*
 
 # ---- 每步静帧 + 旁白：按素材指纹存放，改参数或换片后自动重抽 ----
-remotion/public/*
-!remotion/public/.gitkeep
+public/build/
 
 # ---- 成片与交付物：二进制，每次生成覆盖 ----
-remotion/projects/*/out/
-remotion/out/
+projects/*/out/
+out/
 
 # ---- TTS 语音缓存：按「音色+文案」哈希，文案一改即失效 ----
 # 删了不影响正确性，只是下次渲染要联网重新合成
-remotion/voice_cache/
+voice_cache/
 
 # ---- 当前打开的项目指针：每人本地状态不同，别让 git 互相覆盖 ----
-remotion/config/active.json
-!remotion/config/.gitkeep
+config/active.json
+!config/.gitkeep
 
 # ---- 兜底：任何位置的音视频文件都不进库 ----
 # 确实需要提交某个小素材时用 git add -f <文件> 显式放行

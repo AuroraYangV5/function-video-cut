@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>聚焦区域取框器</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2300c471'/%3E%3Crect x='7' y='9' width='18' height='14' rx='3' fill='none' stroke='%23fff' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23fff'/%3E%3C/svg%3E" />
+<style>
+  :root{--bg:#0f1419;--panel:#171e26;--line:#2b3642;--text:#e6edf3;--muted:#8b98a5;--green:#00c471;--accent:#38bdf8}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:20px}
+  h1{font-size:18px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:12px;margin-bottom:16px}
+  .layout{display:grid;grid-template-columns:1fr 320px;gap:16px}
+  @media(max-width:900px){.layout{grid-template-columns:1fr}}
+  .stage{position:relative;background:#000;border:1px solid var(--line);border-radius:10px;overflow:hidden;aspect-ratio:16/9;cursor:crosshair}
+  .stage video{width:100%;height:100%;display:block;object-fit:contain;pointer-events:none}
+  .grid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,rgba(255,255,255,.10) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,255,255,.10) 1px,transparent 1px);background-size:10% 10%}
+  .box{position:absolute;border:2px solid var(--green);background:rgba(0,196,113,.12);box-shadow:0 0 0 9999px rgba(0,0,0,.42);cursor:move}
+  .handle{position:absolute;width:12px;height:12px;right:-7px;bottom:-7px;background:var(--green);border:2px solid #fff;border-radius:2px;cursor:nwse-resize}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .panel h2{font-size:13px;margin:0 0 10px;color:var(--muted);font-weight:600;letter-spacing:.5px}
+  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+  .tag{display:inline-block;padding:1px 6px;border-radius:8px;background:rgba(56,189,248,.15);color:var(--accent);font-size:10px;margin-left:5px}
+  input[type=number],input[type=text],textarea,select{width:100%;background:#0d1319;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:7px 9px;font:13px/1.4 ui-monospace,monospace}
+  textarea{resize:vertical;min-height:46px;line-height:1.5}
+  input[type=color]{width:100%;height:34px;padding:2px;background:#0d1319;border:1px solid var(--line);border-radius:6px;cursor:pointer}
+  input[type=range]{width:100%;accent-color:var(--green)}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+  .steps button{background:#202a34;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 0;font-size:12px;cursor:pointer}
+  .steps button:hover{border-color:var(--accent)}
+  .steps button.on{border-color:var(--green);color:var(--green)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .code{background:#0d1319;border:1px solid var(--line);border-radius:6px;padding:10px;font:12px/1.6 ui-monospace,monospace;color:#a5d6ff;word-break:break-all;margin:10px 0;max-height:120px;overflow:auto}
+  .actions{display:flex;gap:8px;margin-top:10px}
+  .actions button{flex:1;padding:9px;border-radius:6px;border:1px solid var(--green);background:var(--green);color:#06281a;font-weight:700;cursor:pointer;font-size:12px}
+  .actions button.ghost{background:transparent;color:var(--green)}
+  .actions button.blue{background:transparent;color:var(--accent);border-color:var(--accent)}
+  .renderBar{margin-top:12px}
+  .renderBar button{width:100%;padding:11px;border-radius:6px;border:1px solid #00c471;background:linear-gradient(135deg,#00c471,#00a862);color:#06281a;font-weight:800;font-size:13px;cursor:pointer}
+  .renderBar button:disabled{opacity:.55;cursor:not-allowed}
+  #renderStatus{font-size:11px;color:var(--accent);margin-top:7px;min-height:16px}
+  #renderLog{display:none;max-height:120px;overflow:auto;white-space:pre-wrap;font-size:11px;line-height:1.55;margin-top:8px}
+  #resultCard{display:none;margin-top:9px;padding:9px;border:1px solid rgba(0,196,113,.45);border-radius:7px;background:rgba(0,196,113,.08)}
+  #resultCard a{display:inline-block;color:var(--green);font-weight:700;font-size:12px;text-decoration:none;margin-top:4px}
+  #resultVideo{width:100%;border-radius:5px;margin-top:6px;background:#000}
+  .coverBar{margin-top:8px}
+  .coverBar button{width:100%;padding:10px;border-radius:6px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:700;font-size:12px;cursor:pointer}
+  .modal{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(3,8,12,.74);backdrop-filter:blur(6px)}
+  .modal.on{display:flex}
+  .modalCard{width:min(1120px,96vw);max-height:92vh;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 90px rgba(0,0,0,.5)}
+  .modalHead{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .modalHead b{font-size:15px}
+  .closeBtn{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:6px 12px;cursor:pointer}
+  .modalBody{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:12px;padding:14px;overflow:auto}
+  @media(max-width:700px){.modalBody{grid-template-columns:1fr}.modalCard{max-height:96vh}}
+  #coverCanvas{display:block;width:100%;height:auto;border-radius:8px;background:#000;cursor:grab;touch-action:none;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  .coverTip{font-size:11px;color:var(--muted);margin-top:7px;text-align:center}
+  .coverLeft{min-width:0}
+  .canvasWrap{position:relative;line-height:0}
+  .textHandle{position:absolute;display:none;border:1.5px dashed rgba(56,189,248,.9);border-radius:8px;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.22) inset}
+  .textHandle span{position:absolute;left:-1.5px;top:-21px;padding:1px 7px;border-radius:5px 5px 5px 0;background:rgba(56,189,248,.92);color:#052230;font-size:10px;font-weight:700;white-space:nowrap;line-height:16px}
+  .coverRight{min-width:0}
+  .coverRight h3{font-size:12px;color:var(--muted);font-weight:600;margin:0 0 8px;letter-spacing:.5px}
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+  .tabs button{background:#202a34;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:7px 0;font-size:12px;cursor:pointer}
+  .tabs button.on{border-color:var(--green);color:var(--green)}
+  .pane{border:1px solid var(--line);border-radius:7px;padding:9px;margin-bottom:8px;background:#121a21}
+  .miniActions{display:flex;gap:6px;margin-top:7px}
+  .miniActions button{flex:1;background:#202a34;border:1px solid var(--line);color:var(--text);border-radius:5px;padding:6px;font-size:11px;cursor:pointer}
+  #coverVideo{display:block;width:100%;max-height:112px;margin-top:8px;border-radius:5px;background:#000;object-fit:contain}
+  .presets{display:flex;gap:7px;margin-top:8px;flex-wrap:wrap}
+  .presets button{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.25);cursor:pointer;padding:0}
+  .checkLine{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--muted);cursor:pointer}
+  .checkLine input{width:auto;accent-color:var(--green)}
+  #coverFileName{font-size:11px;color:var(--muted);margin-top:6px;word-break:break-all}
+  #coverStatus{font-size:11px;color:var(--accent);margin-top:8px;min-height:16px}
+  #coverResult{display:none;margin-top:6px}
+  #coverResult a{color:var(--green);font-size:12px;font-weight:700;text-decoration:none}
+  .hint{color:var(--muted);font-size:11px;margin-top:12px;line-height:1.8}
+  .val{font-family:ui-monospace,monospace;color:var(--accent)}
+  .badge{display:inline-block;padding:2px 7px;border-radius:10px;background:rgba(0,196,113,.15);color:var(--green);font-size:11px;margin-left:6px}
+  #status{font-size:11px;color:var(--accent);margin:4px 0 0}
+  .connBar{margin:0 0 14px;padding:9px 13px;border-radius:8px;font-size:12px;line-height:1.8;border:1px solid rgba(248,113,113,.45);background:rgba(248,113,113,.1);color:#fca5a5}
+  .connBar.warn{border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.08);color:#fcd34d}
+  .connBar.ok{border-color:rgba(0,196,113,.4);background:rgba(0,196,113,.08);color:var(--green)}
+  .connBar a{color:#7dd3fc;font-weight:700;word-break:break-all}
+  .connBar code{background:#0d1319;padding:1px 5px;border-radius:4px;color:#a5d6ff}
+  .srcBar{margin:0 0 12px;padding:10px 13px;border:1px solid var(--line);border-radius:8px;background:#141c24;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}
+  .srcBar .srcTitle{font-weight:700;color:var(--text)}
+  .srcBar .srcMeta{font-family:ui-monospace,monospace;font-size:11px;color:var(--muted)}
+  .srcBar button{background:transparent;border:1px solid var(--accent);color:var(--accent);font-weight:700;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:auto}
+  .srcBar button:hover{background:rgba(56,189,248,.12)}
+  .srcBar button:disabled{opacity:.5;cursor:not-allowed}
+  .projBar{margin:0 0 8px;padding:9px 13px;border:1px solid var(--line);border-radius:8px;background:#111a22;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px}
+  .projBar .lbl{color:var(--muted);font-weight:700;letter-spacing:.5px}
+  .projBar select{background:#0d1319;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 10px;font-size:12px;font-family:inherit;min-width:190px;max-width:320px;cursor:pointer}
+  .projBar select:focus{outline:none;border-color:var(--accent)}
+  .projBar button{background:#202a34;border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:6px 10px;font-size:11px;cursor:pointer;white-space:nowrap}
+  .projBar button:hover{border-color:var(--accent);color:var(--accent)}
+  .projBar button:disabled{opacity:.45;cursor:not-allowed}
+  .projBar .spacer{margin-left:auto}
+  .buildTag{font-family:ui-monospace,monospace;font-size:10px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .buildTag.ok{border-color:rgba(0,196,113,.45);color:var(--green);background:rgba(0,196,113,.08)}
+  .buildTag.warn{border-color:rgba(251,191,36,.45);color:#fcd34d;background:rgba(251,191,36,.08)}
+  #srcStatus{width:100%;font-size:11px;color:var(--muted);min-height:0}
+  #srcStatus.on{color:var(--accent)}
+  #srcStatus.err{color:#fca5a5}
+  .stepTools{display:flex;gap:5px;align-items:center;margin-bottom:6px;flex-wrap:nowrap}
+  .stepTools button{background:#202a34;border:1px solid var(--line);color:var(--muted);border-radius:5px;padding:4px 7px;font-size:10px;cursor:pointer;white-space:nowrap;flex:0 0 auto}
+  .stepTools button:hover{border-color:var(--accent);color:var(--accent)}
+  .stepTools #stepMeta{margin-left:auto;font-family:ui-monospace,monospace;font-size:9px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>聚焦区域取框器 <span class="badge" id="srcBadge">参数从 config 载入</span></h1>
+  <div class="sub">每个产品一个项目，各自一套源视频、取景、文案、成品，互不影响。静帧模式：每一步画面定格在 <b style="color:var(--text)">取框时刻</b>，框选内容 = 展示内容。拖时间轴定位 → 拖拽画框 → 改文案 / 选男女声 → 一键生成；也可单独制作封面。</div>
+  <div class="connBar" id="connBar" hidden></div>
+  <div class="projBar" id="projBar">
+    <span class="lbl">项目</span>
+    <select id="projSelect" title="切换项目"><option value="">载入中…</option></select>
+    <button id="newProj" type="button">＋ 新建项目</button>
+    <button id="delProj" type="button">删除</button>
+    <span class="spacer"></span>
+    <span class="buildTag" id="buildTag">产物待生成</span>
+  </div>
+  <div class="srcBar" id="srcBar">
+    <span class="srcTitle" id="srcTitle">载入中…</span>
+    <span class="srcMeta" id="srcMeta"></span>
+    <button id="changeSrc" type="button">更换原视频</button>
+    <input type="file" id="srcFile" accept="video/*" hidden />
+    <input type="file" id="newProjFile" accept="video/*" hidden />
+    <div id="srcStatus"></div>
+  </div>
+  <div class="layout">
+    <div class="stage" id="stage">
+      <video id="video" preload="auto" muted playsinline></video>
+      <div class="grid"></div>
+      <div class="box" id="box"><div class="handle" id="handle"></div></div>
+    </div>
+    <div class="panel">
+      <h2>步骤（点击切换）</h2>
+      <div class="stepTools">
+        <button id="addStep" type="button">＋ 新增一步</button>
+        <button id="delStep" type="button">－ 删除本步</button>
+        <span id="stepMeta">—</span>
+      </div>
+      <div class="steps" id="steps"></div>
+      <div id="stepText" style="font-size:12px;color:var(--green);margin:4px 0 6px;min-height:18px"></div>
+      <label>本步文案（字幕 + 配音）<span class="tag">text</span></label>
+      <textarea id="lineText" rows="2" maxlength="60"></textarea>
+      <label>配音音色<span class="tag">voice · 全片统一</span></label>
+      <select id="voice">
+        <option value="female">女声（晓晓）</option>
+        <option value="male">男声（云希）</option>
+      </select>
+      <div class="row">
+        <div>
+          <label>取框时刻 <span class="tag">frameTime · 秒</span></label>
+          <input type="number" id="time" step="0.1" min="0" max="60" />
+        </div>
+        <div>
+          <label>本步时长 <span class="tag">帧 / 30fps</span></label>
+          <input type="number" id="dur" step="5" min="20" max="900" />
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:3px">取框时刻决定画面定格在源视频哪一秒；本步时长决定这一步在成片里占多久。后面步骤会自动顺延。</div>
+      <div class="row">
+        <div><label>x</label><input type="number" id="x" step="0.001" min="0" max="1" /></div>
+        <div><label>y</label><input type="number" id="y" step="0.001" min="0" max="1" /></div>
+        <div><label>w</label><input type="number" id="w" step="0.001" min="0" max="1" /></div>
+        <div><label>h</label><input type="number" id="h" step="0.001" min="0" max="1" /></div>
+      </div>
+      <div class="row">
+        <div><label>绿框最大宽 win.w</label><input type="number" id="ww" step="10" /></div>
+        <div><label>绿框最大高 win.h</label><input type="number" id="wh" step="10" /></div>
+      </div>
+      <div id="winInfo" style="font-size:11px;color:var(--green);margin-top:3px">—</div>
+      <label>当前步骤代码</label>
+      <div class="code" id="code"></div>
+      <div class="actions">
+        <button id="export">导出配置 JSON</button>
+        <button class="blue" id="copyAll">复制全部 SCENES</button>
+      </div>
+      <div class="actions">
+        <button class="ghost" id="pause">暂停/播放</button>
+        <button class="ghost" id="reset">恢复本步原值</button>
+      </div>
+      <div class="renderBar"><button id="render">生成新视频</button></div>
+      <div class="coverBar"><button id="openCover">制作封面图</button></div>
+      <div id="renderStatus">当前参数会直接提交并渲染，完成后可在这里打开成品。</div>
+      <div class="code" id="renderLog"></div>
+      <div id="resultCard">
+        <div style="font-size:11px;color:var(--green)">✓ 新视频已生成（已同步到交付文件）</div>
+        <a id="resultLink" href="#" target="_blank" rel="noreferrer">打开成品视频 ↗</a>
+        <video id="resultVideo" controls playsinline preload="metadata"></video>
+      </div>
+      <div id="status">载入中…</div>
+      <div class="hint">
+        <b style="color:var(--text)">生成新视频：</b><br />
+        直接点绿色「生成新视频」按钮。服务会保存当前所有步骤、抽帧、按文案与音色合成配音、渲染并覆盖交付文件，全程约 20–60 秒。<br />
+        如果按钮提示无法连接服务，在 <span class="val">remotion</span> 目录运行 <span class="val">node serve-picker.mjs</span>，再刷新本页。<br />
+        换视频：点右上「更换原视频」上传任意视频，服务会自动转预览、按新时长生成默认步骤。<br />
+        手动方式：<span class="val">node import-video.mjs &lt;视频&gt;</span> → <span class="val">node update-and-render.mjs</span>。<br />
+        文案建议每步 12–18 字；超出该步时长会自动加速，过短则保留自然停顿。<br />
+        只改 focus 想先看单帧：<span class="val">npx remotion still src/index.ts Explainer out/p.png --frame=40</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="coverModal">
+  <div class="modalCard">
+    <div class="modalHead">
+      <div><b>制作封面图</b> <span class="badge">1280×720 PNG</span></div>
+      <button class="closeBtn" id="closeCover">关闭</button>
+    </div>
+    <div class="modalBody">
+        <div class="coverLeft">
+          <div class="canvasWrap">
+            <canvas id="coverCanvas" width="1280" height="720"></canvas>
+            <div class="textHandle" id="textHandle"><span>✥ 拖动文字</span></div>
+          </div>
+          <div class="coverTip">拖动画面调整位置 · 滚轮缩放 · 直接拖动文字挪动位置</div>
+        </div>
+      <div class="coverRight">
+        <h3>封面来源</h3>
+        <div class="tabs" id="coverTabs">
+          <button data-src="frame" class="on">视频帧</button>
+          <button data-src="color">纯色</button>
+          <button data-src="upload">本地上传</button>
+        </div>
+
+        <div class="pane" id="paneFrame">
+          <label style="margin-top:0">选取时间 <span id="coverTimeVal">0.8s</span></label>
+          <input type="range" id="coverTime" min="0" max="60" step="0.1" value="0.8" />
+          <div class="miniActions">
+            <button id="coverPlay">播放 / 暂停</button>
+            <button id="coverGrab">使用当前帧</button>
+          </div>
+          <video id="coverVideo" muted playsinline preload="auto"></video>
+        </div>
+
+        <div class="pane" id="paneColor" hidden>
+          <label style="margin-top:0">背景颜色</label>
+          <input type="color" id="coverColor" value="#0F766E" />
+          <div class="presets" id="colorPresets">
+            <button data-color="#0F766E" style="background:#0F766E" title="墨绿"></button>
+            <button data-color="#145A32" style="background:#145A32" title="深绿"></button>
+            <button data-color="#0B1F2A" style="background:#0B1F2A" title="深蓝黑"></button>
+            <button data-color="#1E293B" style="background:#1E293B" title="石板灰"></button>
+            <button data-color="#F2FBF6" style="background:#F2FBF6" title="浅绿白"></button>
+            <button data-color="#FFFFFF" style="background:#FFFFFF" title="纯白"></button>
+            <button data-color="#F59E0B" style="background:#F59E0B" title="琥珀"></button>
+            <button data-color="#7C3AED" style="background:#7C3AED" title="紫色"></button>
+          </div>
+        </div>
+
+        <div class="pane" id="paneUpload" hidden>
+          <label style="margin-top:0">选择本地图片</label>
+          <input type="file" id="coverFile" accept="image/*" />
+          <div id="coverFileName">未选择文件</div>
+        </div>
+
+        <label>缩放 <span id="coverScaleVal">100%</span></label>
+        <input type="range" id="coverScale" min="100" max="300" step="1" value="100" />
+        <label>模糊度 <span id="coverBlurVal">0px</span></label>
+        <input type="range" id="coverBlur" min="0" max="24" step="1" value="0" />
+
+        <label>封面文字</label>
+        <textarea id="coverText" rows="2" maxlength="80" placeholder="输入封面标题"></textarea>
+        <div class="row">
+          <div><label>字号</label><input type="number" id="coverFontSize" min="20" max="120" value="64" /></div>
+          <div><label>文字颜色</label><input type="color" id="coverTextColor" value="#FFFFFF" /></div>
+        </div>
+        <label class="checkLine"><input type="checkbox" id="coverBackdrop" checked /> 文字底衬（提高可读性）</label>
+        <label class="checkLine"><input type="checkbox" id="coverShadow" checked /> 文字阴影（取消则完全去掉）</label>
+        <div class="row">
+          <div><label>文字 X</label><input type="number" id="coverTextX" min="0" max="1" step="0.01" value="0.5" /></div>
+          <div><label>文字 Y</label><input type="number" id="coverTextY" min="0" max="1" step="0.01" value="0.5" /></div>
+        </div>
+        <div class="miniActions">
+          <button id="coverTextCenter">水平垂直居中</button>
+          <button id="coverTextUpper">放到上部</button>
+          <button id="coverTextLower">放到下部</button>
+        </div>
+        <label class="checkLine"><input type="checkbox" id="coverFirstFrame" checked /> 封面作为视频首帧（+1 秒，播放器和文件图标才看得见）</label>
+
+        <div class="actions">
+          <button id="saveCover">保存封面 + 嵌入视频</button>
+        </div>
+        <div id="coverStatus">保存后会做三件事：写入项目 / 根目录 / 下载目录（同名覆盖）、合成到视频开头作为首帧、写入 covr 封面原子。</div>
+        <div id="coverResult"><a id="coverLink" href="#" target="_blank" rel="noreferrer">打开已保存的封面 ↗</a><a id="coverVideoLink" style="margin-left:12px" href="#" target="_blank" rel="noreferrer">打开带封面的视频 ↗</a></div>
+        <div class="miniActions" id="revealRow" hidden>
+          <button id="revealCover">在访达中显示封面</button>
+          <button id="revealVideo">在访达中显示视频</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 内置兜底（真实值来自 /api/config，页面启动会 fetch 覆盖）
+  const BUILTIN=[
+    {start:0,end:100,dur:100,srcStart:0,focus:{x:0.19,y:0.16,w:0.62,h:0.55},win:{w:880,h:520},text:'第 1 步',voice:'female',step:1,frameTime:0.6},
+    {start:100,end:200,dur:100,srcStart:0,focus:{x:0.19,y:0.16,w:0.62,h:0.55},win:{w:880,h:520},text:'第 2 步',voice:'female',step:2,frameTime:1.6},
+    {start:200,end:300,dur:100,srcStart:0,focus:{x:0.19,y:0.16,w:0.62,h:0.55},win:{w:880,h:520},text:'第 3 步',voice:'female',step:3,frameTime:2.6},
+  ];
+  const normFrame=o=>({...o,dur:Number(o.dur)||((Number(o.end)||0)-(Number(o.start)||0))||100,frameTime:o.frameTime??o.preview??0});
+  let DEFAULTS=BUILTIN.map(normFrame);
+  let S=DEFAULTS.map(o=>JSON.parse(JSON.stringify(o)));
+  const v=document.getElementById('video'),stage=document.getElementById('stage'),box=document.getElementById('box'),handle=document.getElementById('handle');
+  const f={x:document.getElementById('x'),y:document.getElementById('y'),w:document.getElementById('w'),h:document.getElementById('h')};
+  const ww=document.getElementById('ww'),wh=document.getElementById('wh'),code=document.getElementById('code'),time=document.getElementById('time');
+  const durInput=document.getElementById('dur'),stepMeta=document.getElementById('stepMeta');
+  const stepsEl=document.getElementById('steps'),stepText=document.getElementById('stepText'),status=document.getElementById('status'),winInfo=document.getElementById('winInfo');
+  const lineText=document.getElementById('lineText'),voiceEl=document.getElementById('voice');
+  const renderBtn=document.getElementById('render'),renderStatus=document.getElementById('renderStatus'),renderLog=document.getElementById('renderLog');
+  const resultCard=document.getElementById('resultCard'),resultLink=document.getElementById('resultLink'),resultVideo=document.getElementById('resultVideo');
+  const srcFile=document.getElementById('srcFile'),srcStatus=document.getElementById('srcStatus'),changeBtn=document.getElementById('changeSrc');
+  const srcTitle=document.getElementById('srcTitle'),srcMeta=document.getElementById('srcMeta'),srcBadge=document.getElementById('srcBadge');
+  const projSelect=document.getElementById('projSelect'),newProjBtn=document.getElementById('newProj'),delProjBtn=document.getElementById('delProj');
+  const buildTag=document.getElementById('buildTag'),newProjFile=document.getElementById('newProjFile');
+
+  // 当前项目状态：全部由 /api/project 填充。CUR.buildId 变了说明素材或参数变了，
+  // 旧产物不会再被引用（服务端也不会让渲染跑在缺产物的状态下）。
+  const CUR={slug:null,title:'',buildId:'',buildReady:false,video:null,cover:null};
+  // 源视频信息：换视频 / 切项目后宽高、时长、预览地址都会跟着变
+  const SRC={width:3024,height:1896,duration:55.5,fps:30,title:'',preview:null,exists:true};
+  // 绿框按取景框比例内接计算（与 lib/project.mjs 的 winForFocus 保持一致）
+  function winForFocus(s){
+    const aspect=(s.focus.w*SRC.width)/(s.focus.h*SRC.height);
+    const w=Math.min(s.win.w,s.win.h*aspect);
+    return {w:Math.round(w),h:Math.round(w/aspect)};
+  }
+  let active=0,drag=null,loading=false,renderRunning=false;
+  const clampTime=t=>Math.max(0,Math.min(Math.max(0,SRC.duration-0.05),Number(t)||0));
+
+  // ===== 打开方式自检 =====
+  // 双击 focus-picker.html 打开时是 file:// 协议，fetch('/api/...') 会直接失败（Failed to fetch），
+  // 看起来像"保存功能坏了"。这里提前把原因和正确地址说清楚。
+  const HTTP_URL='http://127.0.0.1:3000/focus-picker.html';
+  const isFileMode=()=>location.protocol==='file:';
+  function setConnBar(mode,html){
+    const bar=document.getElementById('connBar');
+    if(!html){bar.hidden=true;return}
+    bar.className='connBar '+mode;bar.hidden=false;bar.innerHTML=html;
+  }
+  function checkConn(){
+    if(isFileMode()){
+      setConnBar('err',`⚠ 当前页面是<b>本地文件</b>方式打开（file://），页面调不到本地服务，保存封面 / 生成视频 / 换视频都会失败。<br>请改用 <a href="${HTTP_URL}" target="_blank" rel="noreferrer">${HTTP_URL}</a> 打开（服务需先在 remotion 目录运行 <code>node serve-picker.mjs</code>）。`);
+      return;
+    }
+    fetch('/api/status',{cache:'no-store'})
+      .then(r=>r.ok?r.json():Promise.reject(new Error('HTTP '+r.status)))
+      .then(()=>setConnBar('',''))
+      .catch(()=>setConnBar('warn',`⚠ 本地服务未运行：在 remotion 目录运行 <code>node serve-picker.mjs</code> 后刷新本页。`));
+  }
+  function requireService(statusEl){
+    if(!isFileMode())return false;
+    statusEl.textContent='⚠ 当前页面是本地文件方式打开，调不到服务。请用 '+HTTP_URL+' 打开后再操作。';
+    setConnBar('err',`⚠ 当前页面是<b>本地文件</b>方式打开（file://），请改用 <a href="${HTTP_URL}" target="_blank" rel="noreferrer">${HTTP_URL}</a> 打开。`);
+    return true;
+  }
+
+  const clamp=n=>Math.max(0,Math.min(1,n));
+  const fmt=n=>Number(n).toFixed(4);
+
+  // 时间线按「每步时长」顺序重排：增删步骤、改时长都不会留下空洞或重叠
+  function reflow(){
+    let t=0;
+    S.forEach((s,i)=>{
+      s.step=i+1;
+      s.dur=Math.max(20,Math.round(Number(s.dur)||100));
+      s.start=t;t+=s.dur;s.end=t;
+    });
+  }
+  const totalFrames=()=>S.reduce((m,s)=>Math.max(m,s.end),0);
+
+  function renderSteps(){
+    stepsEl.innerHTML='';
+    stepsEl.style.gridTemplateColumns=`repeat(${Math.min(3,S.length)},1fr)`;
+    S.forEach((s,i)=>{
+      const b=document.createElement('button');
+      b.textContent=i+1;b.title=s.text||`第 ${i+1} 步`;b.className=i===active?'on':'';
+      b.onclick=()=>load(i);
+      stepsEl.appendChild(b);
+    });
+    stepMeta.textContent=`${S.length} 步 · ${totalFrames()} 帧 / ${(totalFrames()/30).toFixed(1)}s`;
+  }
+
+  function line(s){
+    const win=winForFocus(s);
+    return `{start:${s.start}, end:${s.end}, srcStart:${Math.round((Number(s.frameTime)||0)*30)}${s.playbackRate&&s.playbackRate!==1?`, playbackRate:${s.playbackRate}`:''}, focus: {x: ${fmt(s.focus.x)}, y: ${fmt(s.focus.y)}, w: ${fmt(s.focus.w)}, h: ${fmt(s.focus.h)}}, win: {w: ${win.w}, h: ${win.h}}, frameTime: ${Number(s.frameTime).toFixed(2)}, text: ${JSON.stringify(String(s.text||''))}, voice: ${JSON.stringify(s.voice||'female')}, step: ${s.step}}`;
+  }
+  function save(){if(loading||!S[active])return;const s=S[active];s.focus={x:+f.x.value,y:+f.y.value,w:+f.w.value,h:+f.h.value};s.win={w:+ww.value,h:+wh.value};s.text=lineText.value.trim();render()}
+  function render(){
+    const s=S[active];
+    if(!s)return;
+    box.style.left=(s.focus.x*100)+'%';box.style.top=(s.focus.y*100)+'%';
+    box.style.width=(s.focus.w*100)+'%';box.style.height=(s.focus.h*100)+'%';
+    code.textContent='  '+line(s)+',';
+    stepText.textContent=`第 ${active+1} 步 · ${s.text}`;
+    const win=winForFocus(s);
+    winInfo.textContent=`视频实际绿框：${win.w}×${win.h}（比例 ${(win.w/win.h).toFixed(2)}，与取景框一致）`;
+    if(stepsEl.children[active])stepsEl.children[active].title=s.text;
+  }
+  function load(i){
+    if(!S.length)return;
+    loading=true;save();
+    active=Math.max(0,Math.min(i,S.length-1));
+    const s=S[active];
+    f.x.value=fmt(s.focus.x);f.y.value=fmt(s.focus.y);f.w.value=fmt(s.focus.w);f.h.value=fmt(s.focus.h);
+    ww.value=s.win.w;wh.value=s.win.h;time.value=s.frameTime;durInput.value=s.dur;
+    try{v.currentTime=clampTime(s.frameTime)}catch(e){}
+    lineText.value=s.text;voiceEl.value=s.voice||'female';
+    stepsEl.querySelectorAll('button').forEach((b,j)=>b.classList.toggle('on',j===active));
+    loading=false;render();
+  }
+
+  renderSteps();
+  load(0);
+
+  // ===== 项目信息：源视频尺寸/时长/预览地址，全部以服务端探测结果为准 =====
+  function renderProjectList(items,cur){
+    projSelect.innerHTML='';
+    if(!items.length){
+      const o=document.createElement('option');o.value='';o.textContent='（还没有项目）';projSelect.appendChild(o);
+      return;
+    }
+    items.forEach(p=>{
+      const o=document.createElement('option');
+      o.value=p.slug;
+      o.textContent=p.title+'（'+p.steps+' 步'+(p.hasVideo?'':' · 未生成')+'）';
+      o.selected=p.slug===cur;
+      projSelect.appendChild(o);
+    });
+  }
+  // 产物状态：指纹 + 是否齐了。缺产物时点生成会先补齐，不会静默用旧截图。
+  function updateBuildTag(b){
+    if(!b||!b.id){buildTag.textContent='产物待生成';buildTag.className='buildTag warn';buildTag.title='';return}
+    if(b.ready){buildTag.textContent='产物就绪 · '+b.id.slice(0,6);buildTag.className='buildTag ok';buildTag.title='public/build/'+b.id}
+    else{
+      buildTag.textContent='缺少 '+(b.missing||[]).length+' 项产物';
+      buildTag.className='buildTag warn';
+      buildTag.title='缺少：'+((b.missing||[]).join('、')||'未知');
+    }
+  }
+  async function loadProject(){
+    if(isFileMode())return null;
+    try{
+      const r=await fetch('/api/project',{cache:'no-store'});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const j=await r.json();
+      renderProjectList(j.projects||[],j.slug);
+      if(!j.slug){
+        CUR.slug=null;
+        srcTitle.textContent='还没有项目';
+        srcMeta.textContent='点「＋ 新建项目」上传一个视频即可开始';
+        srcBadge.textContent='无项目';
+        updateBuildTag(null);
+        renderBtn.disabled=true;
+        return null;
+      }
+      CUR.slug=j.slug;CUR.title=j.title||j.slug;
+      CUR.buildId=(j.build&&j.build.id)||'';CUR.buildReady=!!(j.build&&j.build.ready);
+      CUR.video=j.video;CUR.cover=j.cover;
+
+      SRC.width=j.source.width||SRC.width;SRC.height=j.source.height||SRC.height;
+      SRC.duration=j.source.duration||SRC.duration;SRC.fps=j.source.fps||SRC.fps;
+      SRC.title=CUR.title;
+      SRC.preview=j.source.preview||null;
+      SRC.exists=j.source.exists!==false;
+      if(SRC.preview){
+        v.src=SRC.preview;
+        const coverVideo=document.getElementById('coverVideo');
+        if(coverVideo)coverVideo.src=SRC.preview;
+      }
+      stage.style.aspectRatio=`${SRC.width} / ${SRC.height}`;
+      const maxT=Math.max(1,SRC.duration-0.05);
+      time.max=maxT.toFixed(2);
+      const ct=document.getElementById('coverTime');
+      if(ct)ct.max=maxT.toFixed(2);
+      srcTitle.textContent=CUR.title;
+      srcMeta.textContent=`${j.source.rel} · ${SRC.width}×${SRC.height} · ${SRC.duration.toFixed(1)}s · ${j.stepsCount} 步`;
+      srcBadge.textContent=`${j.stepsCount} 步 · 输出 ${j.output.width}×${j.output.height}`;
+      updateBuildTag(j.build);
+      document.title='取框器 · '+CUR.title;
+      try{
+        if(typeof coverState!=='undefined'&&!String(coverState.text||'').trim()&&CUR.title){
+          coverState.text=CUR.title;
+          const ct=document.getElementById('coverText');
+          if(ct)ct.value=CUR.title;
+          if(typeof drawCover==='function')drawCover();
+        }
+      }catch(e){}
+      delProjBtn.disabled=(j.projects||[]).length<=1;
+      delProjBtn.title=delProjBtn.disabled?'只有一个项目，不能删':'删除当前项目（移到 out/trash/，可恢复）';
+      if(!SRC.exists)setSrcStatus('⚠ 配置里的源视频文件不存在，请重新上传','err');
+      else if(j.source.previewStale)setSrcStatus('⚠ 预览比源视频旧（原片可能被手动覆盖），画面可能对不上；建议重新导入一次','err');
+      else setSrcStatus('','');
+      return j;
+    }catch(e){
+      srcMeta.textContent='未能读取项目配置（'+e.message+'）';
+      return null;
+    }
+  }
+
+  // 从 /api/config 载入当前项目的真实参数（含 frameTime），失败则用内置兜底
+  async function loadConfig(){
+    if(!CUR.slug){status.textContent='先上传一个视频新建项目';return}
+    try{
+      const r=await fetch('/api/config',{cache:'no-store'});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const data=await r.json();
+      if(!Array.isArray(data)||!data.length)throw new Error('项目还没有步骤参数');
+      DEFAULTS=data.map(normFrame);
+      S=data.map(o=>JSON.parse(JSON.stringify(normFrame(o))));
+      reflow();active=Math.min(active,S.length-1);
+      renderSteps();load(active);
+      status.textContent=`✓ 已载入 ${S.length} 步参数（含 frameTime / text / voice）`;
+    }catch(e){
+      status.textContent=isFileMode()
+        ? '⚠ 本地文件方式（file://）打开，读不到项目参数，当前显示的是内置兜底参数。请用 '+HTTP_URL+' 打开。'
+        : '⚠ 未能读取项目参数，使用内置参数（'+e.message+'）';
+    }
+  }
+  checkConn();
+  loadProject().then(loadConfig);
+
+  // ===== 项目切换 / 新建 / 删除 =====
+  projSelect.onchange=async()=>{
+    const slug=projSelect.value;
+    if(!slug||slug===CUR.slug)return;
+    if(renderRunning){projSelect.value=CUR.slug;setSrcStatus('正在渲染，等渲染完成再切换项目','err');return}
+    setSrcStatus('正在切换项目…','on');
+    try{
+      const r=await fetch('/api/projects/active',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug})});
+      const j=await r.json();
+      if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+      location.reload();
+    }catch(e){
+      projSelect.value=CUR.slug;
+      setSrcStatus('✗ 切换失败：'+e.message,'err');
+    }
+  };
+  newProjBtn.onclick=()=>{if(requireService(srcStatus))return;newProjFile.click()};
+  newProjFile.onchange=()=>{
+    const file=newProjFile.files&&newProjFile.files[0];
+    newProjFile.value='';
+    if(!file)return;
+    const def=file.name.replace(/\.[^.]+$/,'');
+    const name=prompt('新项目名称（决定目录 projects/<名称>/）',def);
+    if(name===null)return;
+    uploadSource(file,{isNew:true,project:String(name).trim()||def});
+  };
+  delProjBtn.onclick=async()=>{
+    if(!CUR.slug)return;
+    if(!confirm(`删除项目「${CUR.title}」？\n\n项目目录会移到 out/trash/，源视频、参数、成品都还在，随时能捞回来。`))return;
+    delProjBtn.disabled=true;
+    try{
+      const r=await fetch('/api/projects/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug:CUR.slug})});
+      const j=await r.json();
+      if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+      location.reload();
+    }catch(e){
+      delProjBtn.disabled=false;
+      setSrcStatus('✗ 删除失败：'+e.message,'err');
+    }
+  };
+
+  Object.values(f).forEach(el=>el.addEventListener('input',save));
+  ww.addEventListener('input',save);wh.addEventListener('input',save);lineText.addEventListener('input',save);
+  voiceEl.addEventListener('change',()=>{S.forEach(s=>s.voice=voiceEl.value);render()});
+  time.addEventListener('change',()=>{
+    const t=clampTime(time.value);S[active].frameTime=t;time.value=t;
+    try{v.currentTime=t}catch(e){}
+    render();
+  });
+  durInput.addEventListener('change',()=>{
+    S[active].dur=Math.max(20,Math.round(+durInput.value)||100);
+    reflow();renderSteps();load(active);
+  });
+  document.getElementById('addStep').onclick=()=>{
+    save();
+    const cur=S[active]||{focus:{x:.2,y:.15,w:.6,h:.55},win:{w:860,h:520},dur:100,frameTime:0,text:'',voice:'female'};
+    const copy=JSON.parse(JSON.stringify(cur));
+    copy.text='新的一步';
+    copy.frameTime=clampTime((Number(cur.frameTime)||0)+1);
+    S.splice(active+1,0,copy);
+    reflow();renderSteps();load(active+1);
+  };
+  document.getElementById('delStep').onclick=()=>{
+    if(S.length<=1){status.textContent='至少保留一步';return}
+    save();
+    S.splice(active,1);
+    active=Math.max(0,Math.min(active,S.length-1));
+    reflow();renderSteps();load(active);
+  };
+
+  // ===== 换原视频：请求体直接是文件二进制，服务端转预览后重建默认步骤 =====
+  function setSrcStatus(text,cls){srcStatus.textContent=text||'';srcStatus.className=cls||'';}
+  changeBtn.onclick=()=>{if(requireService(srcStatus))return;srcFile.click()};
+  srcFile.onchange=()=>{
+    const file=srcFile.files&&srcFile.files[0];
+    srcFile.value='';
+    if(file)uploadSource(file);
+  };
+  let importTimer=null;
+  function pollImport(){
+    if(importTimer)clearInterval(importTimer);
+    importTimer=setInterval(async()=>{
+      try{
+        const r=await fetch('/api/status',{cache:'no-store'});
+        const st=await r.json();
+        if(st.importing){
+          const logs=st.importLogs||[];
+          setSrcStatus('▶ 正在导入原视频，请稍候… '+(logs.length?logs[logs.length-1]:''),'on');
+          return;
+        }
+        clearInterval(importTimer);importTimer=null;
+        if(st.importDone){
+          setSrcStatus('✓ 已导入，正在刷新页面…','on');
+          setTimeout(()=>location.reload(),900);
+        }else if(st.importError){
+          setSrcStatus('✗ '+st.importError,'err');changeBtn.disabled=false;newProjBtn.disabled=false;
+        }else{
+          changeBtn.disabled=false;newProjBtn.disabled=false;
+        }
+      }catch(e){
+        clearInterval(importTimer);importTimer=null;
+        setSrcStatus('⚠ 无法连接服务，导入结果未知','err');changeBtn.disabled=false;newProjBtn.disabled=false;
+      }
+    },1200);
+  }
+  function uploadSource(file,opts={}){
+    const isNew=!!opts.isNew;
+    const target=isNew?(opts.project||file.name.replace(/\.[^.]+$/,'')):(CUR.slug||'');
+    setSrcStatus(`正在上传 ${file.name}（${(file.size/1048576).toFixed(1)} MB）${isNew?'，新建项目「'+target+'」':'…'}`,'on');
+    changeBtn.disabled=true;newProjBtn.disabled=true;renderBtn.disabled=true;
+    const xhr=new XMLHttpRequest();
+    xhr.open('POST','/api/source');
+    // 头里只能放 ASCII：中文文件名/标题先 encodeURIComponent，服务端再解回来
+    xhr.setRequestHeader('X-Filename',encodeURIComponent(file.name));
+    xhr.setRequestHeader('X-Title',encodeURIComponent(file.name.replace(/\.[^.]+$/,'')));
+    xhr.setRequestHeader('X-Steps',String(Math.max(1,Math.min(30,S.length||9))));
+    if(isNew){
+      xhr.setRequestHeader('X-New-Project','1');
+      xhr.setRequestHeader('X-Project',encodeURIComponent(target));
+    }else if(target){
+      xhr.setRequestHeader('X-Project',encodeURIComponent(target));
+    }
+    xhr.upload.onprogress=e=>{
+      if(!e.lengthComputable)return;
+      const pct=Math.round(e.loaded/e.total*100);
+      setSrcStatus(`上传中 ${pct}%（${(e.loaded/1048576).toFixed(1)}/${(e.total/1048576).toFixed(1)} MB）`,'on');
+    };
+    xhr.onload=()=>{
+      let j={};try{j=JSON.parse(xhr.responseText||'{}')}catch(e){}
+      if(xhr.status!==202){
+        setSrcStatus('✗ '+(j.error||('HTTP '+xhr.status)),'err');
+        changeBtn.disabled=false;newProjBtn.disabled=false;renderBtn.disabled=false;return;
+      }
+      setSrcStatus('✓ 上传完成，正在转码预览并生成默认步骤…','on');
+      pollImport();
+    };
+    xhr.onerror=()=>{
+      setSrcStatus('✗ 上传失败：本地服务没在运行，或视频太大被中断','err');
+      changeBtn.disabled=false;newProjBtn.disabled=false;renderBtn.disabled=false;
+    };
+    xhr.send(file);
+  }
+  // 页面刷新时如果后台还在导入，接着显示进度
+  fetch('/api/status',{cache:'no-store'}).then(r=>r.json()).then(st=>{
+    if(st&&st.importing){changeBtn.disabled=true;newProjBtn.disabled=true;pollImport()}
+  }).catch(()=>{});
+
+  function norm(e){const r=stage.getBoundingClientRect();return{x:clamp((e.clientX-r.left)/r.width),y:clamp((e.clientY-r.top)/r.height)}}
+  stage.addEventListener('mousedown',e=>{
+    const p=norm(e),s=S[active],{x:bx,y:by,w:bw,h:bh}=s.focus;
+    if(e.target===handle){drag={mode:'resize',x:bx,y:by,w:bw,h:bh};return}
+    if(p.x>=bx&&p.x<=bx+bw&&p.y>=by&&p.y<=by+bh){drag={mode:'move',px:p.x,py:p.y,x:bx,y:by};return}
+    drag={mode:'draw',x:p.x,y:p.y};
+  });
+  window.addEventListener('mousemove',e=>{
+    if(!drag)return;const p=norm(e);
+    if(drag.mode==='draw'){f.x.value=fmt(Math.min(drag.x,p.x));f.y.value=fmt(Math.min(drag.y,p.y));f.w.value=fmt(Math.abs(p.x-drag.x));f.h.value=fmt(Math.abs(p.y-drag.y))}
+    if(drag.mode==='move'){f.x.value=fmt(clamp(drag.x+p.x-drag.px));f.y.value=fmt(clamp(drag.y+p.y-drag.py))}
+    if(drag.mode==='resize'){f.w.value=fmt(Math.max(.02,p.x-drag.x));f.h.value=fmt(Math.max(.02,p.y-drag.y))}
+    save();
+  });
+  window.addEventListener('mouseup',()=>drag=null);
+
+  document.getElementById('pause').onclick=()=>v.paused?v.play():v.pause();
+  document.getElementById('reset').onclick=()=>{const d=DEFAULTS[active]||S[active];if(!d)return;S[active].focus={...d.focus};S[active].win={...d.win};S[active].frameTime=d.frameTime;S[active].text=d.text;S[active].voice=d.voice;load(active)};
+  async function copy(text,btn){try{await navigator.clipboard.writeText(text);const old=btn.textContent;btn.textContent='已复制 ✓';setTimeout(()=>btn.textContent=old,1300)}catch(e){const old=btn.textContent;btn.textContent='复制失败';setTimeout(()=>btn.textContent=old,1500)}}
+  document.getElementById('copyAll').onclick=e=>copy('const SCENES: Scene[] = [\n'+S.map(s=>'  '+line(s)+',').join('\n')+'\n];',e.currentTarget);
+
+  let pollTimer=null;
+  function applyStatus(st){
+    if(Array.isArray(st.logs)&&st.logs.length){
+      renderLog.style.display='block';
+      renderLog.textContent=st.logs.slice(-14).join('\n');
+      renderLog.scrollTop=renderLog.scrollHeight;
+    }
+    // 导入原视频期间不允许提交渲染，等页面刷新
+    if(st.importing){
+      renderBtn.disabled=true;changeBtn.disabled=true;
+      renderStatus.textContent='正在替换原视频，完成后页面会自动刷新…';
+      return;
+    }
+    if(st.running){
+      renderRunning=true;
+      renderBtn.disabled=true;
+      const sec=Math.max(1,Math.round((Date.now()-st.startedAt)/1000));
+      renderStatus.textContent=`正在生成视频…已运行 ${sec}s（抽帧 / 合成配音 / 渲染）`;
+    }else if(st.done){
+      renderRunning=false;
+      renderBtn.disabled=false;
+      renderStatus.textContent='✓ 新视频已生成，已覆盖交付文件';
+      resultCard.style.display='block';
+      const url='/media/video?p='+encodeURIComponent(CUR.slug||'')+'&v='+Date.now();
+      resultLink.href=url;resultVideo.src=url;
+      loadProject();
+      if(pollTimer){clearInterval(pollTimer);pollTimer=null}
+    }else if(st.error){
+      renderRunning=false;
+      renderBtn.disabled=false;
+      renderStatus.textContent='✗ '+st.error;
+      if(pollTimer){clearInterval(pollTimer);pollTimer=null}
+    }else{
+      renderRunning=false;
+      renderBtn.disabled=false;
+      renderStatus.textContent='当前参数会直接提交并渲染，完成后可在这里打开成品。';
+    }
+  }
+  async function pollStatus(){
+    try{
+      const r=await fetch('/api/status',{cache:'no-store'});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      applyStatus(await r.json());
+    }catch(e){
+      renderStatus.textContent='⚠ 无法连接渲染服务，请在 remotion 目录运行 node serve-picker.mjs';
+    }
+  }
+  renderBtn.onclick=async()=>{
+    save();
+    if(requireService(renderStatus))return;
+    renderBtn.disabled=true;resultCard.style.display='none';
+    renderStatus.textContent='已提交，正在生成视频…';
+    renderLog.style.display='block';renderLog.textContent='等待渲染进程启动…';
+    try{
+      const r=await fetch('/api/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project:CUR.slug,scenes:S})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+      if(pollTimer)clearInterval(pollTimer);
+      pollTimer=setInterval(pollStatus,1000);
+      pollStatus();
+    }catch(e){
+      renderStatus.textContent='✗ '+e.message;
+      renderBtn.disabled=false;
+    }
+  };
+  pollStatus();
+
+  document.getElementById('export').onclick=e=>{
+    const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='scenes.json';a.click();URL.revokeObjectURL(a.href);
+    const btn=e.currentTarget,old=btn.textContent;btn.textContent='已下载 scenes.json ✓';setTimeout(()=>btn.textContent=old,1500);
+  };
+
+  // ===== 封面生成 =====
+  const COVER_W=1280,COVER_H=720;
+  const coverModal=document.getElementById('coverModal'),coverCanvas=document.getElementById('coverCanvas'),cctx=coverCanvas.getContext('2d');
+  const coverVideo=document.getElementById('coverVideo');
+  const coverTime=document.getElementById('coverTime'),coverTimeVal=document.getElementById('coverTimeVal');
+  const coverScale=document.getElementById('coverScale'),coverScaleVal=document.getElementById('coverScaleVal');
+  const coverBlur=document.getElementById('coverBlur'),coverBlurVal=document.getElementById('coverBlurVal');
+  const coverText=document.getElementById('coverText'),coverFontSize=document.getElementById('coverFontSize'),coverTextColor=document.getElementById('coverTextColor');
+  const coverTextX=document.getElementById('coverTextX'),coverTextY=document.getElementById('coverTextY'),coverBackdrop=document.getElementById('coverBackdrop');
+  const coverShadow=document.getElementById('coverShadow');
+  const textHandle=document.getElementById('textHandle');
+  const coverFirstFrame=document.getElementById('coverFirstFrame');
+  const coverColor=document.getElementById('coverColor'),coverFile=document.getElementById('coverFile'),coverFileName=document.getElementById('coverFileName');
+  const coverStatus=document.getElementById('coverStatus'),coverResult=document.getElementById('coverResult'),coverLink=document.getElementById('coverLink');
+  const paneFrame=document.getElementById('paneFrame'),paneColor=document.getElementById('paneColor'),paneUpload=document.getElementById('paneUpload');
+  const coverState={source:'frame',image:null,color:'#0F766E',scale:1,blur:0,offsetX:.5,offsetY:.5,text:'',fontSize:64,textColor:'#FFFFFF',textX:.5,textY:.5,backdrop:true,shadow:true};
+  let coverDrag=null,coverRAF=null;
+
+  function coverFont(size){return `700 ${size}px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif`}
+
+  function coverImageInfo(){
+    let img=null;
+    if(coverState.source==='frame'){
+      if(!coverVideo.paused&&coverVideo.readyState>=2)img=coverVideo;
+      else img=coverState.image;
+    }else if(coverState.source==='upload'){
+      img=coverState.image;
+    }
+    if(!img)return null;
+    const iw=img.videoWidth||img.width||0,ih=img.videoHeight||img.height||0;
+    if(!iw||!ih)return null;
+    const base=Math.max(COVER_W/iw,COVER_H/ih);
+    const s=base*coverState.scale;
+    return {img,w:iw*s,h:ih*s};
+  }
+
+  function coverLines(text,maxWidth){
+    cctx.save();cctx.font=coverFont(coverState.fontSize);
+    const lines=[];
+    String(text).split('\n').forEach(para=>{
+      if(!para){lines.push('');return}
+      let line='';
+      for(const ch of para){
+        const test=line+ch;
+        if(line&&cctx.measureText(test).width>maxWidth){lines.push(line);line=ch}
+        else line=test;
+      }
+      lines.push(line);
+    });
+    cctx.restore();
+    return lines;
+  }
+
+  function drawCoverText(){
+    const text=coverState.text.trim();
+    if(!text)return;
+    const fs=coverState.fontSize,lh=fs*1.24;
+    const lines=coverLines(text,COVER_W*.86);
+    const total=(lines.length-1)*lh;
+    const cx=coverState.textX*COVER_W,cy=coverState.textY*COVER_H;
+    cctx.save();
+    cctx.font=coverFont(fs);
+    const maxW=Math.max(...lines.map(l=>cctx.measureText(l).width),1);
+    cctx.restore();
+
+    // 可开关的文字底衬：确保白字压在浅色界面上也能读清
+    if(coverState.backdrop){
+      const padX=Math.max(18,fs*.42),padY=Math.max(10,fs*.24);
+      const bw=Math.min(COVER_W*.94,maxW+padX*2),bh=total+fs+padY*2;
+      const bx=cx-bw/2,by=cy-bh/2,r=Math.min(18,bh/2);
+      cctx.save();
+      cctx.fillStyle='rgba(3,26,19,.7)';
+      cctx.beginPath();
+      if(cctx.roundRect)cctx.roundRect(bx,by,bw,bh,r);
+      else cctx.rect(bx,by,bw,bh);
+      cctx.fill();
+      cctx.restore();
+    }
+
+    cctx.save();
+    cctx.font=coverFont(fs);
+    cctx.textAlign='center';cctx.textBaseline='middle';
+    cctx.fillStyle=coverState.textColor;
+    // 文字阴影可关闭：压在浅色界面上不想要发灰的光晕时直接去掉
+    if(coverState.shadow){
+      cctx.shadowColor='rgba(0,0,0,.42)';
+      cctx.shadowBlur=Math.max(4,fs*.2);
+      cctx.shadowOffsetY=Math.max(1,fs*.05);
+    }else{
+      cctx.shadowColor='transparent';cctx.shadowBlur=0;cctx.shadowOffsetY=0;
+    }
+    lines.forEach((line,i)=>cctx.fillText(line,cx,cy-total/2+i*lh));
+    cctx.restore();
+  }
+
+  function drawCover(){
+    cctx.clearRect(0,0,COVER_W,COVER_H);
+    cctx.fillStyle=coverState.source==='color'?coverState.color:'#F2FBF6';
+    cctx.fillRect(0,0,COVER_W,COVER_H);
+    const info=coverImageInfo();
+    if(info){
+      const dx=(COVER_W-info.w)*coverState.offsetX,dy=(COVER_H-info.h)*coverState.offsetY;
+      cctx.save();
+      cctx.filter=coverState.blur>0?`blur(${coverState.blur}px)`:'none';
+      cctx.drawImage(info.img,dx,dy,info.w,info.h);
+      cctx.restore();
+    }else if(coverState.source==='frame'){
+      cctx.fillStyle='rgba(255,255,255,.6)';
+      cctx.font='600 28px -apple-system,sans-serif';cctx.textAlign='center';cctx.textBaseline='middle';
+      cctx.fillText('视频加载中…',COVER_W/2,COVER_H/2);
+    }
+    drawCoverText();
+    syncTextHandle();
+  }
+
+  // 文字可拖动范围（含底衬留白），用于命中测试 + 虚线提示框
+  function textHitBox(){
+    const b=coverTextBounds();
+    if(!b)return null;
+    if(!coverState.backdrop)return {x:b.x-18,y:b.y-14,w:b.w+36,h:b.h+28};
+    const fs=coverState.fontSize;
+    const padX=Math.max(18,fs*.42),padY=Math.max(10,fs*.24);
+    return {x:b.x-padX,y:b.y-padY,w:b.w+padX*2,h:b.h+padY*2};
+  }
+
+  function syncTextHandle(){
+    const b=textHitBox();
+    if(!b||!coverModal.classList.contains('on')){textHandle.style.display='none';return}
+    textHandle.style.display='block';
+    textHandle.style.left=(b.x/COVER_W*100)+'%';
+    textHandle.style.top=(b.y/COVER_H*100)+'%';
+    textHandle.style.width=(b.w/COVER_W*100)+'%';
+    textHandle.style.height=(b.h/COVER_H*100)+'%';
+  }
+
+  function captureCoverFrame(){
+    if(coverVideo.readyState<2)return;
+    const vw=coverVideo.videoWidth,vh=coverVideo.videoHeight;
+    if(!vw||!vh)return;
+    const c=document.createElement('canvas');c.width=vw;c.height=vh;
+    c.getContext('2d').drawImage(coverVideo,0,0,vw,vh);
+    const img=new Image();
+    img.onload=()=>{coverState.image=img;drawCover()};
+    img.src=c.toDataURL('image/png');
+  }
+
+  function coverTick(){
+    if(coverVideo.paused){coverRAF=null;return}
+    drawCover();
+    coverTime.value=coverVideo.currentTime.toFixed(1);
+    coverTimeVal.textContent=coverVideo.currentTime.toFixed(1)+'s';
+    coverRAF=requestAnimationFrame(coverTick);
+  }
+
+  function syncCoverControls(){
+    coverScale.value=Math.round(coverState.scale*100);coverScaleVal.textContent=coverScale.value+'%';
+    coverBlur.value=coverState.blur;coverBlurVal.textContent=coverState.blur+'px';
+    coverFontSize.value=coverState.fontSize;coverTextColor.value=coverState.textColor;
+    coverTextX.value=coverState.textX.toFixed(2);coverTextY.value=coverState.textY.toFixed(2);
+    coverBackdrop.checked=coverState.backdrop;
+    coverShadow.checked=coverState.shadow;
+    coverColor.value=coverState.color;
+    coverText.value=coverState.text;
+  }
+
+  function openCover(){
+    coverModal.classList.add('on');document.body.style.overflow='hidden';
+    syncCoverControls();
+    const t=clampTime(Number(S[active].frameTime)||0.8);
+    coverTime.value=t;coverTimeVal.textContent=t.toFixed(1)+'s';
+    if(coverVideo.readyState>=1){coverVideo.currentTime=t}
+    if(coverVideo.readyState>=2&&coverState.source==='frame')captureCoverFrame();
+    drawCover();
+  }
+  function closeCover(){
+    coverModal.classList.remove('on');document.body.style.overflow='';
+    textHandle.style.display='none';
+    if(!coverVideo.paused)coverVideo.pause();
+    if(coverRAF){cancelAnimationFrame(coverRAF);coverRAF=null}
+  }
+  document.getElementById('openCover').onclick=openCover;
+  document.getElementById('closeCover').onclick=closeCover;
+  coverModal.addEventListener('click',e=>{if(e.target===coverModal)closeCover()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&coverModal.classList.contains('on'))closeCover()});
+
+  coverVideo.addEventListener('loadedmetadata',()=>{
+    if(coverState.source==='frame')coverVideo.currentTime=clampTime(Number(coverTime.value)||0);
+  });
+  coverVideo.addEventListener('seeked',()=>{
+    coverTimeVal.textContent=coverVideo.currentTime.toFixed(1)+'s';
+    if(coverState.source==='frame'&&coverVideo.paused){captureCoverFrame();drawCover()}
+  });
+  coverVideo.addEventListener('pause',()=>{
+    if(coverState.source==='frame'){captureCoverFrame();drawCover()}
+  });
+
+  coverTime.oninput=()=>{
+    coverTimeVal.textContent=(+coverTime.value).toFixed(1)+'s';
+    try{coverVideo.currentTime=+coverTime.value}catch(e){}
+  };
+  document.getElementById('coverPlay').onclick=async()=>{
+    if(coverState.source!=='frame')return;
+    if(coverVideo.paused){
+      try{await coverVideo.play();if(!coverRAF)coverRAF=requestAnimationFrame(coverTick)}
+      catch(e){coverStatus.textContent='视频播放失败：'+e.message}
+    }else coverVideo.pause();
+  };
+  document.getElementById('coverGrab').onclick=()=>{coverVideo.pause();captureCoverFrame();drawCover()};
+
+  document.querySelectorAll('#coverTabs button').forEach(btn=>{
+    btn.onclick=()=>{
+      document.querySelectorAll('#coverTabs button').forEach(b=>b.classList.toggle('on',b===btn));
+      coverState.source=btn.dataset.src;
+      paneFrame.hidden=coverState.source!=='frame';
+      paneColor.hidden=coverState.source!=='color';
+      paneUpload.hidden=coverState.source!=='upload';
+      if(coverState.source==='frame'){
+        coverVideo.pause();
+        if(coverVideo.readyState>=2)captureCoverFrame();
+      }
+      if(coverState.source==='color')coverState.color=coverColor.value;
+      drawCover();
+    };
+  });
+
+  coverScale.oninput=()=>{coverState.scale=+coverScale.value/100;coverScaleVal.textContent=coverScale.value+'%';drawCover()};
+  coverBlur.oninput=()=>{coverState.blur=+coverBlur.value;coverBlurVal.textContent=coverBlur.value+'px';drawCover()};
+  coverText.oninput=()=>{coverState.text=coverText.value;drawCover()};
+  coverFontSize.oninput=()=>{coverState.fontSize=Math.max(20,Math.min(120,+coverFontSize.value||64));drawCover()};
+  coverTextColor.oninput=()=>{coverState.textColor=coverTextColor.value;drawCover()};
+  coverTextX.oninput=()=>{coverState.textX=clamp(+coverTextX.value||0);drawCover()};
+  coverTextY.oninput=()=>{coverState.textY=clamp(+coverTextY.value||0);drawCover()};
+  function setTextPos(x,y){coverState.textX=x;coverState.textY=y;coverTextX.value=x.toFixed(2);coverTextY.value=y.toFixed(2);drawCover()}
+  document.getElementById('coverTextCenter').onclick=()=>setTextPos(.5,.5);
+  document.getElementById('coverTextUpper').onclick=()=>setTextPos(.5,.2);
+  document.getElementById('coverTextLower').onclick=()=>setTextPos(.5,.8);
+  coverBackdrop.onchange=()=>{coverState.backdrop=coverBackdrop.checked;drawCover()};
+  coverShadow.onchange=()=>{coverState.shadow=coverShadow.checked;drawCover()};
+  coverColor.oninput=()=>{coverState.color=coverColor.value;if(coverState.source==='color')drawCover()};
+  document.querySelectorAll('#colorPresets button').forEach(b=>{
+    b.onclick=()=>{coverColor.value=b.dataset.color;coverState.color=b.dataset.color;if(coverState.source==='color')drawCover()};
+  });
+
+  coverFile.onchange=e=>{
+    const file=e.target.files&&e.target.files[0];if(!file)return;
+    const img=new Image(),url=URL.createObjectURL(file);
+    img.onload=()=>{
+      coverState.image=img;coverState.source='upload';
+      coverState.scale=1;coverState.offsetX=.5;coverState.offsetY=.5;
+      coverScale.value=100;coverScaleVal.textContent='100%';
+      coverFileName.textContent=file.name;
+      document.querySelectorAll('#coverTabs button').forEach(b=>b.classList.toggle('on',b.dataset.src==='upload'));
+      paneFrame.hidden=true;paneColor.hidden=true;paneUpload.hidden=false;
+      drawCover();URL.revokeObjectURL(url);
+    };
+    img.onerror=()=>{coverStatus.textContent='图片加载失败';URL.revokeObjectURL(url)};
+    img.src=url;
+  };
+
+  function coverPos(e){
+    const r=coverCanvas.getBoundingClientRect();
+    return {x:(e.clientX-r.left)/r.width*COVER_W,y:(e.clientY-r.top)/r.height*COVER_H};
+  }
+  function coverTextBounds(){
+    const text=coverState.text.trim();if(!text)return null;
+    const fs=coverState.fontSize,lh=fs*1.24,lines=coverLines(text,COVER_W*.86);
+    cctx.save();cctx.font=coverFont(fs);
+    const w=Math.max(...lines.map(l=>cctx.measureText(l).width),1);
+    cctx.restore();
+    const h=(lines.length-1)*lh+fs;
+    return {x:coverState.textX*COVER_W-w/2,y:coverState.textY*COVER_H-h/2,w,h};
+  }
+  coverCanvas.addEventListener('pointerdown',e=>{
+    coverCanvas.setPointerCapture(e.pointerId);
+    const p=coverPos(e),b=textHitBox();
+    if(b&&p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h){
+      coverDrag={mode:'text',px:p.x,py:p.y,tx:coverState.textX,ty:coverState.textY};
+    }else{
+      coverDrag={mode:'image',px:p.x,py:p.y,ox:coverState.offsetX,oy:coverState.offsetY};
+    }
+    coverCanvas.style.cursor='grabbing';
+  });
+  coverCanvas.addEventListener('pointermove',e=>{
+    if(!coverDrag){
+      const p=coverPos(e),b=textHitBox();
+      coverCanvas.style.cursor=(b&&p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h)?'move':'grab';
+      return;
+    }
+    const p=coverPos(e);
+    if(coverDrag.mode==='text'){
+      coverState.textX=clamp(coverDrag.tx+(p.x-coverDrag.px)/COVER_W);
+      coverState.textY=clamp(coverDrag.ty+(p.y-coverDrag.py)/COVER_H);
+      coverTextX.value=coverState.textX.toFixed(2);coverTextY.value=coverState.textY.toFixed(2);
+    }else{
+      const info=coverImageInfo();
+      if(info){
+        const ox=Math.max(1,info.w-COVER_W),oy=Math.max(1,info.h-COVER_H);
+        coverState.offsetX=clamp(coverDrag.ox+(p.x-coverDrag.px)/ox);
+        coverState.offsetY=clamp(coverDrag.oy+(p.y-coverDrag.py)/oy);
+      }
+    }
+    drawCover();
+  });
+  function endCoverDrag(){coverDrag=null;coverCanvas.style.cursor='grab'}
+  coverCanvas.addEventListener('pointerup',endCoverDrag);
+  coverCanvas.addEventListener('pointercancel',endCoverDrag);
+  coverCanvas.addEventListener('wheel',e=>{
+    e.preventDefault();
+    coverState.scale=Math.max(1,Math.min(3,coverState.scale-e.deltaY*.001));
+    coverScale.value=Math.round(coverState.scale*100);coverScaleVal.textContent=coverScale.value+'%';
+    drawCover();
+  },{passive:false});
+
+  document.getElementById('saveCover').onclick=async()=>{
+    drawCover();
+    // ① 先下载到本地：这一步纯前端，不依赖服务，服务挂了也一定能落到下载目录
+    const dataUrl=coverCanvas.toDataURL('image/png');
+    const a=document.createElement('a');a.href=dataUrl;a.download=(CUR.title||'封面')+'_封面.png';a.click();
+    coverStatus.textContent='已下载到浏览器下载目录（默认 ~/Downloads），正在写入项目并嵌入视频封面…';
+    if(requireService(coverStatus))return;
+    try{
+      const r=await fetch('/api/cover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dataUrl,firstFrame:coverFirstFrame.checked,project:CUR.slug})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+      // ② 写入项目 ③ 合成首帧封面 ④ 写入 covr 封面原子
+      coverResult.style.display='block';
+      document.getElementById('revealRow').hidden=false;
+      coverLink.href=j.url;
+      document.getElementById('coverVideoLink').style.display=(j.composed||j.embedded)?'inline-block':'none';
+      applyStatus({done:true});
+      if(j.composed){
+        if(coverFirstFrame.checked){
+          coverStatus.textContent='✓ 封面已保存（项目 out/cover.png、交付目录、下载目录同名覆盖），并已合成到视频开头作为首帧（时长 +1 秒）——播放器和文件图标都能看到。';
+          renderStatus.textContent='✓ 视频首帧封面已更新（画面未重新渲染，可直接播放确认）。';
+        }else{
+          coverStatus.textContent='✓ 封面已保存（项目、交付目录、下载目录）；视频已退回无首帧封面的版本，仅保留 covr 封面。';
+          renderStatus.textContent='✓ 视频已去掉首帧封面。';
+        }
+      }else{
+        coverStatus.textContent='✓ 封面已保存到项目、交付目录和下载目录，但没能合成到视频：'+(j.composeError||'当前还没有成品视频，先点「生成新视频」即可自动带上封面');
+      }
+    }catch(e){
+      // fetch 抛 TypeError 说明根本没连上本地服务（Failed to fetch），不是保存逻辑出错
+      const offline=/failed to fetch|networkerror|load failed/i.test(e.message||'');
+      coverStatus.textContent=offline
+        ? '⚠ 封面已下载到 ~/Downloads，但没能写入项目：本地服务没连上。在 remotion 目录运行 node serve-picker.mjs，再点一次本按钮即可（下载会多出一份带序号的副本，可删）。'
+        : '⚠ 封面已下载到 ~/Downloads，写入项目失败：'+e.message;
+    }
+  };
+  // 在访达里定位文件：文件到底存哪了，一键给答案，不靠猜下载目录
+  async function reveal(target){
+    try{
+      const r=await fetch('/api/reveal?target='+target,{cache:'no-store'});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+      coverStatus.textContent='已在访达中定位：'+j.path;
+    }catch(e){
+      coverStatus.textContent='⚠ 打开访达失败：'+e.message;
+    }
+  }
+  document.getElementById('revealCover').onclick=()=>reveal('cover');
+  document.getElementById('revealVideo').onclick=()=>reveal('video');
+</script>
+</body>
+</html>
