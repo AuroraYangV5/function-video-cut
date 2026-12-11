@@ -25,7 +25,7 @@ import {
   type Scene,
   type SourceInfo,
 } from './types/project';
-import {clampFrameTime, normalizeSceneItem, reflowScenes} from './utils/sceneMath';
+import {calcTotalFrames, clampFrameTime, durForText, normalizeSceneItem, reflowBySpeech, reflowScenes} from './utils/sceneMath';
 
 /**
  * 聚焦区域取框器主工作台应用组件：
@@ -367,6 +367,34 @@ export default function App() {
   }, [scenes, activeIndex]);
 
   /**
+   * 按本步文案反推时长：文案长就给更多时间，使该步配音倍速回到 1.0
+   */
+  const handleFitStepDur = useCallback(() => {
+    const target = scenes[activeIndex];
+    if (!target) return;
+    const frameRate = outputSpec.fps > 0 ? outputSpec.fps : 30;
+    const nextDur = durForText(target.text, frameRate);
+    const before = target.dur;
+    handleUpdateActiveScene({dur: nextDur}, {reflow: true});
+    setConfigStatusText(
+      `第 ${activeIndex + 1} 步按文案重算：${before} → ${nextDur} 帧（${(nextDur / frameRate).toFixed(1)}s）`,
+    );
+  }, [scenes, activeIndex, outputSpec.fps, handleUpdateActiveScene]);
+
+  /**
+   * 全片按文案重新分配时长，消除「字数多语速就快、字数少听着慢」的忽快忽慢
+   */
+  const handleFitAllDurs = useCallback(() => {
+    const frameRate = outputSpec.fps > 0 ? outputSpec.fps : 30;
+    const next = reflowBySpeech(scenes, frameRate);
+    const changed = next.filter((item, idx) => item.dur !== scenes[idx]?.dur).length;
+    setScenes(next);
+    setConfigStatusText(
+      `已按文案重排 ${next.length} 步（${changed} 步时长变化），总长 ${(calcTotalFrames(next) / frameRate).toFixed(1)}s`,
+    );
+  }, [scenes, outputSpec.fps]);
+
+  /**
    * 将当前步骤恢复为载入配置时的原始参数
    */
   const handleResetStep = useCallback(() => {
@@ -616,11 +644,14 @@ export default function App() {
             scenes={scenes}
             activeIndex={activeIndex}
             source={source}
+            fps={outputSpec.fps || 30}
             configStatusText={configStatusText}
             onSelectStep={handleSelectStep}
             onAddStep={handleAddStep}
             onDeleteStep={handleDeleteStep}
             onUpdateActiveScene={handleUpdateActiveScene}
+            onFitStepDur={handleFitStepDur}
+            onFitAllDurs={handleFitAllDurs}
             onResetStep={handleResetStep}
           />
         </div>

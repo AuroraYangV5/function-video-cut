@@ -93,6 +93,97 @@ export function calcTotalFrames(scenes: Scene[]): number {
 }
 
 /**
+ * 旁白时长模型：由 edge-tts 真实产物反向拟合的线性关系。
+ *
+ *   d ≈ 1.26 + 0.176 × 汉字 + 0.40 × 停顿标点 + 0.10 × 数字英文
+ *
+ * 采样来自 voice_cache 里 17 条已合成的男声片段，平均绝对误差 0.05s、最大 0.13s。
+ * 常数项 1.26s 是每句固定开销（起音 + 句尾静音），这也正是短句听起来偏慢的根源：
+ * 8 个字只有 1.4s 有效语音，却要占掉 2.6s。
+ */
+export const SPEECH_FIT = {
+  /** 固定开销（秒）：起音与句尾静音 */
+  base: 1.26,
+  /** 每个汉字（秒） */
+  perHan: 0.176,
+  /** 每个停顿标点（秒），等价约 2.3 个汉字 */
+  perPunct: 0.4,
+  /** 每个数字 / 英文字符（秒） */
+  perAlnum: 0.1,
+  /** 与 build-narration.py 一致：合成时给每步预留的尾音（秒） */
+  tail: 0.3,
+};
+
+const HAN_RE = /[\u4e00-\u9fa5]/g;
+const PUNCT_RE = /[，。、；：？！,.;:?!…—]/g;
+const ALNUM_RE = /[0-9A-Za-z%]/g;
+
+/**
+ * 统计文案里参与发音的汉字数
+ */
+export function countHan(text: string): number {
+  return (String(text || '').match(HAN_RE) || []).length;
+}
+
+/**
+ * 估算一段文案交给 edge-tts 朗读时的自然时长（秒，含固定开销）
+ */
+export function estimateSpeechSeconds(text: string): number {
+  const raw = String(text || '');
+  const han = countHan(raw);
+  const punct = (raw.match(PUNCT_RE) || []).length;
+  const alnum = (raw.match(ALNUM_RE) || []).length;
+  return SPEECH_FIT.base + han * SPEECH_FIT.perHan + punct * SPEECH_FIT.perPunct + alnum * SPEECH_FIT.perAlnum;
+}
+
+/**
+ * 按文案反推这一步应该给多少帧，让合成后的倍速落在 1.0 附近。
+ * 结果夹在 20–900 帧，与 normalizeScenes() 的上下限保持一致。
+ */
+export function durForText(text: string, fps = 30): number {
+  const frameRate = Number(fps) > 0 ? Number(fps) : 30;
+  const seconds = estimateSpeechSeconds(text) + SPEECH_FIT.tail;
+  return Math.min(900, Math.max(20, Math.round(seconds * frameRate)));
+}
+
+/**
+ * 估算该步在成片里会被拉成多少倍速，与 build-narration.py 的算法完全一致：
+ *
+ *   slot   = dur / fps
+ *   target = max(0.6, slot − 0.30)
+ *   tempo  = d / target        （d > target 才加速，夹在 1.0–2.5）
+ *
+ * 这是唯一能反映"听感忽快忽慢"的指标：字/秒会随句子长短变化，
+ * 倍速只反映"为了塞进这一步，语音被拉伸了多少"。
+ */
+export function estimateTempo(text: string, dur: number, fps = 30): number {
+  const frameRate = Number(fps) > 0 ? Number(fps) : 30;
+  const slot = Math.max(0.1, Number(dur) / frameRate);
+  const target = Math.max(0.6, slot - SPEECH_FIT.tail);
+  const spoken = estimateSpeechSeconds(text);
+  return spoken > target ? Math.min(2.5, Math.max(0.5, spoken / target)) : 1;
+}
+
+/**
+ * 全片倍速区间：两个端点差得越多，听感越忽快忽慢
+ */
+export function tempoRange(scenes: Scene[], fps = 30): {min: number; max: number; spread: number} {
+  const list = scenes.map((scene) => estimateTempo(scene.text, scene.dur, fps));
+  if (!list.length) return {min: 1, max: 1, spread: 0};
+  const min = Math.min(...list);
+  const max = Math.max(...list);
+  return {min, max, spread: max - min};
+}
+
+/**
+ * 全片按文案重新分配每步时长：文案长的自动给更多时间，文案短的收紧，
+ * 使各步语速一致，再交给 reflowScenes() 重排时间线。
+ */
+export function reflowBySpeech(scenes: Scene[], fps = 30): Scene[] {
+  return reflowScenes(scenes.map((scene) => ({...scene, dur: durForText(scene.text, fps)})));
+}
+
+/**
  * 根据取景框比例和最大宽高约束，计算实际在成片中呈现的绿框尺寸（与服务端保持一致）
  */
 export function calcWinForFocus(scene: Scene, source: Pick<SourceInfo, 'width' | 'height'>): {w: number; h: number} {

@@ -4,30 +4,38 @@ import {
   Code2,
   Copy,
   Download,
+  Gauge,
   Plus,
   RotateCcw,
   SlidersHorizontal,
   Trash2,
+  Wand,
 } from 'lucide-react';
 import type {Scene, SourceInfo} from '../types/project';
 import {
   calcTotalFrames,
   calcWinForFocus,
   clamp01,
+  durForText,
+  estimateTempo,
   formatAllScenesCode,
   formatCoord,
   formatSceneCodeLine,
+  tempoRange,
 } from '../utils/sceneMath';
 
 interface StepInspectorProps {
   scenes: Scene[];
   activeIndex: number;
   source: SourceInfo;
+  fps: number;
   configStatusText: string;
   onSelectStep: (index: number) => void;
   onAddStep: () => void;
   onDeleteStep: () => void;
   onUpdateActiveScene: (patch: Partial<Scene>, options?: {reflow?: boolean; seekTime?: number}) => void;
+  onFitStepDur: () => void;
+  onFitAllDurs: () => void;
   onResetStep: () => void;
 }
 
@@ -41,11 +49,14 @@ export const StepInspector: React.FC<StepInspectorProps> = ({
   scenes,
   activeIndex,
   source,
+  fps,
   configStatusText,
   onSelectStep,
   onAddStep,
   onDeleteStep,
   onUpdateActiveScene,
+  onFitStepDur,
+  onFitAllDurs,
   onResetStep,
 }) => {
   const [tab, setTab] = useState<InspectorTab>('params');
@@ -56,6 +67,14 @@ export const StepInspector: React.FC<StepInspectorProps> = ({
   const totalFramesCount = calcTotalFrames(scenes);
   const actualWin = activeScene ? calcWinForFocus(activeScene, source) : {w: 880, h: 520};
   const maxSeek = Math.max(1, (source.duration || 60) - 0.05);
+  // 按文案反推出的建议时长，与当前值的差距就是该步被拉快或拖慢的量
+  const suggestedDur = activeScene ? durForText(activeScene.text, fps) : 0;
+  // 该步实际的配音倍速（与合成脚本同一算法），1.0 表示按自然语速读完
+  const currentTempo = activeScene ? estimateTempo(activeScene.text, activeScene.dur, fps) : 1;
+  const range = tempoRange(scenes, fps);
+  const stepGap = suggestedDur - (activeScene?.dur || 0);
+  // 与建议值差 4 帧以上（约 0.13s）才提示，避免为 1–2 帧的舍入差异报警
+  const offBeat = Math.abs(stepGap) >= 4;
 
   /**
    * 复制全片 SCENES 数组文本到剪贴板，并在按钮内显示短时提示
@@ -235,6 +254,50 @@ export const StepInspector: React.FC<StepInspectorProps> = ({
                 className="h-10 w-full rounded-full border border-[#E6E6E0] bg-[#F4F4F0] px-4 font-mono text-[13px] text-[#1C201E] tabular-nums focus:border-[#35684F] focus:bg-white focus:outline-none"
               />
             </div>
+          </div>
+
+          {/* 旁白语速：按文案反推每步时长，让全片语速回到一致 */}
+          <div className="rounded-2xl bg-[#F4F4F0] p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs text-[#5C615E]">
+                <Gauge className="h-3.5 w-3.5" />
+                <span>旁白语速</span>
+              </span>
+              <span
+                className={`font-mono text-[11px] tabular-nums ${
+                  offBeat ? 'font-medium text-[#B87314]' : 'text-[#787D7A]'
+                }`}
+              >
+                {currentTempo.toFixed(2)}x · 建议 {suggestedDur} 帧
+              </span>
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onFitStepDur}
+                title={`把本步时长改为 ${suggestedDur} 帧（约 ${(suggestedDur / fps).toFixed(1)}s），使配音倍速回到 1.0`}
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#E5E5DF] bg-white px-3 text-[11px] font-medium text-[#5A5F5C] transition-colors hover:border-[#35684F] hover:text-[#28533E] cursor-pointer whitespace-nowrap"
+              >
+                <Wand className="h-3 w-3" />
+                <span>本步按文案算</span>
+              </button>
+              <button
+                type="button"
+                onClick={onFitAllDurs}
+                title="按每步文案重新分配全部时长，使各步语速一致"
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full bg-[#EAF2ED] px-3 text-[11px] font-medium text-[#28533E] transition-colors hover:bg-[#DCE7E1] cursor-pointer whitespace-nowrap"
+              >
+                <Gauge className="h-3 w-3" />
+                <span>全片对齐语速</span>
+              </button>
+            </div>
+
+            <p className="mt-2 font-mono text-[11px] leading-relaxed text-[#8A8F8C] tabular-nums">
+              当前 {activeScene.dur} 帧 ≈ {(activeScene.dur / Math.max(1, fps)).toFixed(1)}s；全片{' '}
+              {range.min.toFixed(2)}–{range.max.toFixed(2)}x
+              {range.spread >= 0.15 ? '（忽快忽慢）' : '（一致）'}
+            </p>
           </div>
 
           {/* 聚焦框位置（0-1 比例） */}

@@ -1,0 +1,20 @@
+{
+  "title": "录屏2026-12-11 11.46.54",
+  "source": {
+    "file": "source.mov",
+    "width": 3024,
+    "height": 1900,
+    "duration": 65.93,
+    "fps": 120
+  },
+  "preview": "preview.mp4",
+  "output": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "deliverable": {
+    "video": "录屏2026-12-11 11.42.48_讲解.mp4",
+    "cover": "录屏2026-12-11 11.42.48_封面.png"
+  }
+}

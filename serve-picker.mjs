@@ -131,7 +131,7 @@ function serveFile(req, res, filePath) {
         'Cache-Control': 'no-store',
       });
       if (isHead) return res.end();
-      return fs.createReadStream(filePath, {start, end}).pipe(res);
+      return pipeFile(res, filePath, {start, end});
     }
   }
 
@@ -142,7 +142,39 @@ function serveFile(req, res, filePath) {
     'Cache-Control': 'no-store',
   });
   if (isHead) return res.end();
-  fs.createReadStream(filePath).pipe(res);
+  pipeFile(res, filePath);
+}
+
+/**
+ * 把文件流写入响应，并兜住所有读流异常。
+ *
+ * 必须包住的原因：createReadStream 的失败既可能同步抛出（路径异常、底层 fs 被劫持），
+ * 也可能异步 emit('error')（权限、文件被删、I/O 故障）。未捕获时 Node 会直接终止进程 ——
+ * 一次单文件读取失败就把整个服务打死，代价远高于返回一个 500。
+ */
+function pipeFile(res, filePath, options) {
+  const fail = (err) => {
+    console.error(`[静态文件] 读取失败 ${filePath}: ${err && err.message ? err.message : err}`);
+    if (res.headersSent) return res.destroy();
+    try {
+      res.writeHead(500, {'Content-Type': 'text/plain; charset=utf-8'});
+      res.end('读取文件失败');
+    } catch {
+      res.destroy();
+    }
+  };
+
+  let stream;
+  try {
+    stream = fs.createReadStream(filePath, options);
+  } catch (err) {
+    return fail(err);
+  }
+
+  stream.on('error', fail);
+  // 客户端提前断开（拖进度条、关标签页）时释放文件句柄
+  res.on('close', () => stream.destroy());
+  stream.pipe(res);
 }
 
 function readBody(req, limit) {

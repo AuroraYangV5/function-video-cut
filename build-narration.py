@@ -13,6 +13,7 @@ scenes.json 与输出路径由调用方（update-and-render.mjs）按当前项�
 """
 import hashlib
 import json
+import math
 import subprocess
 import sys
 import wave
@@ -98,6 +99,15 @@ def main() -> int:
         d = duration(raw)
         # 只在文案比该步时长长时加速，短文案保持自然语速，多余时间留作停顿。
         tempo = min(2.5, max(0.5, d / target)) if d > target else 1.0
+        # 反推建议帧数：让该步倍速正好落在 1.0（与网页「按文案算」同一个公式）
+        suggest = math.ceil((d + 0.30) * fps)
+        gap = target - d
+        if tempo >= 1.05:
+            note = f"  ⚠ 文案超出该步时长，已加速 {tempo:.2f}x（建议该步给 {suggest} 帧）"
+        elif gap >= 0.9:
+            note = f"  ⚠ 句末空 {gap:.2f}s（{suggest} 帧即可），可缩短该步或补文案"
+        else:
+            note = ""
         seg = cache / f"{key}_{tempo:.3f}.wav"
         subprocess.run(
             [
@@ -109,7 +119,7 @@ def main() -> int:
         )
         offset = int((int(s["start"]) / fps + 0.12) * SR)
         placed.append((offset, seg))
-        info.append((s.get("step"), voice, text, round(d, 2), round(tempo, 2)))
+        info.append((s.get("step"), voice, text, round(d, 2), round(tempo, 2), note))
 
     total = int(total_seconds * SR)
     buf = bytearray(total * 2)
@@ -129,8 +139,14 @@ def main() -> int:
         w.writeframes(bytes(buf))
 
     print(f"✓ 旁白已生成：{out}（{total_seconds:.2f}s / {fps:g}fps）")
-    for step, voice, text, d, tempo in info:
-        print(f"   step {step}: {voice} | {text} | 原长 {d}s | 倍速 {tempo}x")
+    for step, voice, text, d, tempo, note in info:
+        print(f"   step {step}: {voice} | {text} | 原长 {d}s | 倍速 {tempo}x{note}")
+    tempos = [t for _, _, _, _, t, _ in info]
+    if tempos and max(tempos) - min(tempos) >= 0.15:
+        print(
+            f"⚠ 本片语速在 {min(tempos)}x–{max(tempos)}x 之间波动，听感会忽快忽慢；"
+            "用网页上「全片对齐语速」按文案重排每步时长"
+        )
     return 0
 
 
